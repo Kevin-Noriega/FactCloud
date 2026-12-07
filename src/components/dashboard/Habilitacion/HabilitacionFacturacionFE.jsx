@@ -27,8 +27,13 @@ import Step4Numeracion from "./steps/Step4Numeracion";
 import Step5Prefijos from "./steps/Step5Prefijos";
 import Step6Sincronizar from "./steps/Step6Sincronizar";
 
-export default function HabilitacionFacturacionFE() {
+export default function HabilitacionFacturacionFE({ tipo = "FEV" }) {
   const navigate = useNavigate();
+
+  const esDSE = tipo === "DSE";
+  const tituloDoc = esDSE
+    ? "Documento Soporte Electrónico"
+    : "Facturación Electrónica";
 
   const {
     // Estado del wizard
@@ -66,7 +71,7 @@ export default function HabilitacionFacturacionFE() {
     manejarCambioRegimen,
     guardarEtapa,
     volver,
-  } = useHabilitacion();
+  } = useHabilitacion(tipo);
 
   // Props comunes a todos los steps
   const commonProps = {
@@ -138,11 +143,14 @@ export default function HabilitacionFacturacionFE() {
       <div className="header-card hab-header-card mb-3">
         <div className="hab-header-left">
           <h2 className="header-title mb-1">
-            Habilitación de Facturación Electrónica
+            Habilitación de {tituloDoc}
           </h2>
           <p className="hab-subtitulo mb-0 text-white">
-            Completa las {ETAPAS.length} etapas para dejar configurada tu
-            facturación electrónica.
+            Completa las {ETAPAS.length} etapas para dejar configurado tu{" "}
+            {esDSE
+              ? "documento soporte electrónico"
+              : "facturación electrónica"}
+            .
           </p>
         </div>
         <div className="header-icon">

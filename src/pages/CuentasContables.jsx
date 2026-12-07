@@ -1,114 +1,136 @@
 // pages/CuentasContables.jsx
-import React, { useState, useCallback } from "react";
+// Plan de cuentas estilo ERP: árbol jerárquico con indicadores visuales
+// + panel de detalle en tarjetas + creación guiada con código autogenerado.
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FileEarmarkSpreadsheet,
   ChevronDown,
   ChevronRight,
   Plus,
+  Search,
+  Eye,
+  EyeSlash,
+  ArrowsExpand,
+  ArrowsCollapse,
+  LockFill,
+  Lightning,
+  Dot,
 } from "react-bootstrap-icons";
-import { useCuentasContables } from "../hooks/useCuentasContables";
+import { useCuentasContables, CLASES_PUC } from "../hooks/useCuentasContables";
 import {
   DetalleCuenta,
   FormCrearCuenta,
 } from "../components/Impuestos/DetalleCuenta";
 import "../styles/Impuestos/CuentasContables.css";
 
-// ═══════════════════════════════════════════════════════════════
-// PÁGINA PRINCIPAL
-// ═══════════════════════════════════════════════════════════════
 export default function CuentasContables() {
   const {
     arbol,
+    cuentas,
+    rutaJerarquica,
     loading,
     error,
+    setError,
     seleccionada,
     setSeleccionada,
     saving,
+    exportando,
     guardar,
     eliminar,
     exportarExcel,
-    setError,
-    // Creación
     modoCrear,
     formCrear,
+    cargandoSugerencia,
     iniciarCreacion,
     cancelarCreacion,
     actualizarFormCrear,
     crearCuenta,
   } = useCuentasContables();
 
-  const [filtroCodigo, setFiltroCodigo] = useState("");
-  const [filtroNombre, setFiltroNombre] = useState("");
-  const [expandidos, setExpandidos] = useState(new Set(["1"])); // Clase 1 expandida por defecto
+  const [busqueda, setBusqueda] = useState("");
+  const [claseFiltro, setClaseFiltro] = useState(null);
+  const [mostrarInactivas, setMostrarInactivas] = useState(false);
+  const [expandidos, setExpandidos] = useState(new Set());
 
-  // ── Expand / collapse ─────────────────────────────────────────
+  /* ── Expansión ── */
   const toggleExpand = useCallback((codigo) => {
     setExpandidos((prev) => {
       const next = new Set(prev);
-      next.has(codigo) ? next.delete(codigo) : next.add(codigo);
+      if (next.has(codigo)) next.delete(codigo);
+      else next.add(codigo);
       return next;
     });
   }, []);
 
   const expandirTodos = useCallback(() => {
-    const todos = new Set();
-    const rec = (nodos) =>
-      nodos.forEach((n) => {
-        todos.add(n.codigo);
-        rec(n.hijos || []);
-      });
-    rec(arbol);
-    setExpandidos(todos);
-  }, [arbol]);
+    setExpandidos(new Set(cuentas.map((c) => c.codigo)));
+  }, [cuentas]);
 
   const colapsarTodos = useCallback(() => setExpandidos(new Set()), []);
 
-  // ── Filtrado recursivo ────────────────────────────────────────
-  const filtrarArbol = useCallback(
-    (nodos) => {
-      return nodos.reduce((acc, nodo) => {
-        const okCodigo = !filtroCodigo || nodo.codigo.startsWith(filtroCodigo);
-        const okNombre =
-          !filtroNombre ||
-          nodo.nombre.toLowerCase().includes(filtroNombre.toLowerCase());
-        const hijosFiltrados = filtrarArbol(nodo.hijos || []);
+  /* ── Filtrado ── */
+  const arbolFiltrado = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
+    const esNumerico = /^\d+$/.test(texto);
 
-        if ((okCodigo && okNombre) || hijosFiltrados.length > 0) {
-          // Si hay filtro activo → auto-expandir padres con hijos filtrados
-          if (hijosFiltrados.length > 0 && (filtroCodigo || filtroNombre)) {
-            setExpandidos((prev) => {
-              if (prev.has(nodo.codigo)) return prev;
-              const next = new Set(prev);
-              next.add(nodo.codigo);
-              return next;
-            });
-          }
-          acc.push({ ...nodo, hijos: hijosFiltrados });
-        }
+    const filtrar = (nodos) =>
+      nodos.reduce((acc, nodo) => {
+        const okClase = claseFiltro == null || nodo.clasePUC === claseFiltro;
+        const okInactiva = mostrarInactivas || nodo.activa;
+        const okTexto =
+          !texto ||
+          (esNumerico
+            ? nodo.codigo.startsWith(texto)
+            : nodo.nombre.toLowerCase().includes(texto));
+
+        const hijos = filtrar(nodo.hijos || []);
+        if ((okClase && okInactiva && okTexto) || hijos.length > 0)
+          acc.push({ ...nodo, hijos });
         return acc;
       }, []);
-    },
-    [filtroCodigo, filtroNombre],
-  );
 
-  const arbolFiltrado = filtrarArbol(arbol);
+    return filtrar(arbol);
+  }, [arbol, busqueda, claseFiltro, mostrarInactivas]);
 
-  // ── Seleccionar cuenta ────────────────────────────────────────
+  // Al buscar, expandir automáticamente las ramas con resultados
+  useEffect(() => {
+    if (!busqueda.trim()) return;
+    const conHijos = new Set();
+    const marcar = (nodos) =>
+      nodos.forEach((n) => {
+        if ((n.hijos || []).length > 0) {
+          conHijos.add(n.codigo);
+          marcar(n.hijos);
+        }
+      });
+    marcar(arbolFiltrado);
+    setExpandidos(conHijos);
+  }, [busqueda, arbolFiltrado]);
+
+  /* ── Selección ── */
   const handleSeleccionar = useCallback(
     (nodo) => {
-      setSeleccionada(nodo);
-      // Si estamos en modo crear, cerrar formulario al seleccionar otra cuenta
       if (modoCrear) cancelarCreacion();
+      setSeleccionada(nodo);
     },
-    [setSeleccionada, modoCrear, cancelarCreacion],
+    [modoCrear, cancelarCreacion, setSeleccionada],
   );
 
-  // ── Panel derecho: qué mostrar ────────────────────────────────
+  const handleCrearHijo = useCallback(
+    (nodo) => {
+      if (nodo) setExpandidos((prev) => new Set(prev).add(nodo.codigo));
+      iniciarCreacion(nodo);
+    },
+    [iniciarCreacion],
+  );
+
+  /* ── Panel derecho ── */
   const renderPanelDerecho = () => {
-    if (modoCrear && formCrear) {
+    if (modoCrear)
       return (
         <FormCrearCuenta
           form={formCrear}
+          cargando={cargandoSugerencia}
           onChange={actualizarFormCrear}
           onCrear={crearCuenta}
           onCancelar={cancelarCreacion}
@@ -116,30 +138,36 @@ export default function CuentasContables() {
           error={error}
         />
       );
-    }
 
-    if (seleccionada) {
+    if (seleccionada)
       return (
         <DetalleCuenta
           cuenta={seleccionada}
+          ruta={rutaJerarquica(seleccionada.codigo)}
           onGuardar={guardar}
+          onEliminar={eliminar}
           saving={saving}
-          onIniciarCreacion={iniciarCreacion}
+          onCrearHijo={handleCrearHijo}
+          onSeleccionar={handleSeleccionar}
         />
       );
-    }
 
     return (
       <div className="cc-panel-vacio">
-        <div className="cc-panel-vacio-icono">📋</div>
-        <p className="cc-panel-vacio-texto">
-          Selecciona una cuenta del árbol para ver o editar sus datos.
+        <div className="cc-panel-vacio-icono" aria-hidden="true">
+          <Search size={28} />
+        </div>
+        <h3>Plan de cuentas</h3>
+        <p>
+          Selecciona una cuenta del árbol para ver su parametrización, o crea
+          una nueva clase para empezar una rama propia.
         </p>
         <button
-          className="cc-btn-crear-clase"
-          onClick={() => iniciarCreacion(null)}
+          className="cc-btn cc-btn-primario"
+          type="button"
+          onClick={() => handleCrearHijo(null)}
         >
-          <Plus size={14} /> Crear nueva clase
+          <Plus size={16} /> Crear nueva clase
         </button>
       </div>
     );
@@ -148,81 +176,141 @@ export default function CuentasContables() {
   if (loading)
     return (
       <div className="cc-loading">
-        <span className="cc-spinner" />
-        Cargando cuentas...
+        <span className="cc-spinner" aria-hidden="true" />
+        Cargando plan de cuentas…
       </div>
     );
 
   return (
     <div className="cc-page">
-      {/* ── Header ── */}
-      <div className="cc-header">
-        <h2 className="cc-titulo">Cuenta contable</h2>
-        <button className="cc-btn-excel" onClick={exportarExcel}>
-          <FileEarmarkSpreadsheet size={14} />
-          Descargar Excel
-        </button>
-      </div>
+      {/* ── Encabezado ── */}
+      <header className="cc-header">
+        <div>
+          <h2 className="cc-titulo">Plan de cuentas</h2>
+          <p className="cc-subtitulo">
+            {cuentas.length.toLocaleString("es-CO")} cuentas · PUC Decreto 2650
+          </p>
+        </div>
+        <div className="cc-header-acciones">
+          <button
+            className="cc-btn cc-btn-secundario"
+            type="button"
+            onClick={exportarExcel}
+            disabled={exportando}
+          >
+            <FileEarmarkSpreadsheet size={15} />
+            {exportando ? "Exportando…" : "Descargar Excel"}
+          </button>
+          <button
+            className="cc-btn cc-btn-primario"
+            type="button"
+            onClick={() => handleCrearHijo(seleccionada || null)}
+          >
+            <Plus size={16} />
+            {seleccionada && seleccionada.nivel < 6
+              ? `Crear en ${seleccionada.codigo}`
+              : "Crear cuenta"}
+          </button>
+        </div>
+      </header>
 
-      {/* ── Alerta de error global ── */}
       {error && !modoCrear && (
-        <div className="cc-alert-error">
+        <div className="cc-alert-error" role="alert">
           {error}
-          <button className="cc-alert-close" onClick={() => setError(null)}>
+          <button
+            className="cc-alert-close"
+            type="button"
+            aria-label="Cerrar mensaje"
+            onClick={() => setError(null)}
+          >
             ×
           </button>
         </div>
       )}
 
+      {/* ── Barra de herramientas ── */}
+      <div className="cc-toolbar">
+        <div className="cc-buscador">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="text"
+            placeholder="Buscar por código o nombre…"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            aria-label="Buscar cuenta contable"
+          />
+          {busqueda && (
+            <button
+              type="button"
+              className="cc-buscador-limpiar"
+              aria-label="Limpiar búsqueda"
+              onClick={() => setBusqueda("")}
+            >
+              ×
+            </button>
+          )}
+        </div>
+
+        <div className="cc-chips" role="group" aria-label="Filtrar por clase">
+          {CLASES_PUC.map((clase) => (
+            <button
+              key={clase.codigo}
+              type="button"
+              title={clase.nombre}
+              className={`cc-chip cc-chip-c${clase.codigo}${
+                claseFiltro === clase.codigo ? " is-activo" : ""
+              }`}
+              onClick={() =>
+                setClaseFiltro((prev) =>
+                  prev === clase.codigo ? null : clase.codigo,
+                )
+              }
+            >
+              {clase.codigo}
+            </button>
+          ))}
+        </div>
+
+        <div className="cc-toolbar-derecha">
+          <button
+            className="cc-btn-icono"
+            type="button"
+            title={mostrarInactivas ? "Ocultar inactivas" : "Mostrar inactivas"}
+            onClick={() => setMostrarInactivas((v) => !v)}
+          >
+            {mostrarInactivas ? <Eye size={15} /> : <EyeSlash size={15} />}
+            <span>Inactivas</span>
+          </button>
+          <button
+            className="cc-btn-icono"
+            type="button"
+            title="Expandir todo"
+            onClick={expandirTodos}
+          >
+            <ArrowsExpand size={14} />
+          </button>
+          <button
+            className="cc-btn-icono"
+            type="button"
+            title="Colapsar todo"
+            onClick={colapsarTodos}
+          >
+            <ArrowsCollapse size={14} />
+          </button>
+        </div>
+      </div>
+
       {/* ── Cuerpo: árbol + detalle ── */}
       <div className="cc-body">
-        {/* ══ Panel Izquierdo — árbol ══ */}
-        <div className="cc-panel-izq">
-          {/* Controles de árbol */}
-          <div className="cc-arbol-controles">
-            <button className="cc-link-expandir" onClick={expandirTodos}>
-              ∨ Expandir todos
-            </button>
-            <button className="cc-link-expandir" onClick={colapsarTodos}>
-              ∧ Colapsar todos
-            </button>
-          </div>
-
-          {/* Filtros */}
-          <div className="cc-filtros">
-            <div className="cc-filtro-campo">
-              <span className="cc-filtro-ico">🔍</span>
-              <input
-                type="text"
-                placeholder="Buscar por código"
-                value={filtroCodigo}
-                onChange={(e) => setFiltroCodigo(e.target.value)}
-                className="cc-filtro-input"
-              />
-            </div>
-            <div className="cc-filtro-campo">
-              <span className="cc-filtro-ico">🔍</span>
-              <input
-                type="text"
-                placeholder="Buscar por nombre"
-                value={filtroNombre}
-                onChange={(e) => setFiltroNombre(e.target.value)}
-                className="cc-filtro-input"
-              />
-            </div>
-          </div>
-
-          {/* Encabezados de columna */}
+        <nav className="cc-panel-izq" aria-label="Árbol del plan de cuentas">
           <div className="cc-arbol-header">
             <span className="cc-arbol-col-codigo">Código</span>
-            <span className="cc-arbol-col-nombre">Cuenta contable</span>
+            <span>Cuenta contable</span>
           </div>
-
-          {/* Árbol */}
           <div className="cc-arbol">
             {arbolFiltrado.length === 0 ? (
               <div className="cc-arbol-vacio">
-                Sin resultados para la búsqueda.
+                Sin resultados para «{busqueda}».
               </div>
             ) : (
               arbolFiltrado.map((nodo) => (
@@ -234,28 +322,24 @@ export default function CuentasContables() {
                   onToggle={toggleExpand}
                   seleccionada={seleccionada}
                   onSeleccionar={handleSeleccionar}
-                  onCrearHijo={iniciarCreacion}
-                  modoCrear={modoCrear}
-                  formCrear={formCrear}
+                  onCrearHijo={handleCrearHijo}
                 />
               ))
             )}
           </div>
-        </div>
+        </nav>
 
-        {/* ── Divisor ── */}
-        <div className="cc-divider" />
-
-        {/* ══ Panel Derecho — detalle / formulario ══ */}
-        <div className="cc-panel-der">{renderPanelDerecho()}</div>
+        <section className="cc-panel-der" aria-label="Detalle de la cuenta">
+          {renderPanelDerecho()}
+        </section>
       </div>
     </div>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-// NODO RECURSIVO DEL ÁRBOL
-// ═══════════════════════════════════════════════════════════════
+/* ─────────────────────────────────────────────────────────
+   Nodo del árbol
+   ───────────────────────────────────────────────────────── */
 function NodoArbol({
   nodo,
   nivel,
@@ -264,72 +348,98 @@ function NodoArbol({
   seleccionada,
   onSeleccionar,
   onCrearHijo,
-  modoCrear,
-  formCrear,
 }) {
-  const tieneHijos = nodo.hijos && nodo.hijos.length > 0;
+  const tieneHijos = (nodo.hijos || []).length > 0;
   const expandido = expandidos.has(nodo.codigo);
-  const esSeleccionada = seleccionada?.codigo === nodo.codigo;
-
-  // Resaltar si es el padre del formulario de creación
-  const esPadreActivo = modoCrear && formCrear?.codigoPadre === nodo.codigo;
+  const activa = seleccionada?.codigo === nodo.codigo;
 
   return (
-    <div className="cc-nodo">
+    <div className="cc-nodo-wrap">
       <div
         className={[
-          "cc-nodo-fila",
-          esSeleccionada ? "cc-nodo-activo" : "",
-          esPadreActivo ? "cc-nodo-padre-activo" : "",
-          `nivel-${Math.min(nivel, 5)}`,
+          "cc-nodo",
+          activa ? "is-active" : "",
+          !nodo.activa ? "is-inactiva" : "",
+          `cc-nivel-${nodo.nivel}`,
         ]
           .filter(Boolean)
           .join(" ")}
-        onClick={() => {
-          if (tieneHijos) onToggle(nodo.codigo);
-          onSeleccionar(nodo);
-        }}
+        style={{ "--indent": nivel }}
       >
-        {/* Toggle expand */}
-        <span className="cc-nodo-toggle">
+        <button
+          type="button"
+          className="cc-nodo-toggle"
+          tabIndex={tieneHijos ? 0 : -1}
+          aria-label={expandido ? "Colapsar" : "Expandir"}
+          onClick={() => tieneHijos && onToggle(nodo.codigo)}
+        >
           {tieneHijos ? (
             expandido ? (
-              <ChevronDown size={10} />
+              <ChevronDown size={12} />
             ) : (
-              <ChevronRight size={10} />
+              <ChevronRight size={12} />
             )
           ) : (
-            <span className="cc-nodo-leaf" />
+            <Dot size={12} />
           )}
-        </span>
+        </button>
 
-        {/* Código */}
-        <span className={`cc-nodo-codigo ${!nodo.activa ? "cc-inactiva" : ""}`}>
-          {nodo.codigo}
-        </span>
-
-        {/* Nombre */}
-        <span className="cc-nodo-nombre">
-          {nodo.nombre}
-          {!nodo.activa && <span className="cc-badge-inactiva">inactiva</span>}
-        </span>
-
-        {/* Botón añadir hijo (visible en hover) */}
-        {nodo.nivel < 5 && (
-          <button
-            className="cc-nodo-btn-add"
-            title={`Crear cuenta hija de ${nodo.codigo}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onCrearHijo(nodo);
-            }}
+        <button
+          type="button"
+          className="cc-nodo-main"
+          onClick={() => onSeleccionar(nodo)}
+        >
+          {nodo.nivel === 1 && (
+            <span
+              className={`cc-punto-clase cc-clase-c${nodo.clasePUC}`}
+              aria-hidden="true"
+            />
+          )}
+          <span
+            className={`cc-nodo-codigo${nodo.esFiscal ? " is-fiscal" : ""}`}
           >
-            <Plus size={10} />
+            {nodo.codigo}
+          </span>
+          <span className="cc-nodo-nombre">{nodo.nombre}</span>
+
+          <span className="cc-nodo-badges">
+            {nodo.permiteMovimiento && (
+              <span className="cc-badge cc-badge-t" title="Transaccional">
+                T
+              </span>
+            )}
+            {nodo.usoSistema && (
+              <span
+                className="cc-badge cc-badge-auto"
+                title={`Automatización: ${nodo.usoSistema}`}
+              >
+                <Lightning size={9} />
+              </span>
+            )}
+            {nodo.bloqueada && (
+              <span className="cc-badge cc-badge-lock" title="Bloqueada">
+                <LockFill size={9} />
+              </span>
+            )}
+            {!nodo.activa && (
+              <span className="cc-badge cc-badge-off">Inactiva</span>
+            )}
+          </span>
+        </button>
+
+        {nodo.nivel < 6 && (
+          <button
+            type="button"
+            className="cc-nodo-add"
+            title={`Crear hijo de ${nodo.codigo}`}
+            aria-label={`Crear cuenta hija de ${nodo.codigo}`}
+            onClick={() => onCrearHijo(nodo)}
+          >
+            <Plus size={13} />
           </button>
         )}
       </div>
 
-      {/* Hijos */}
       {tieneHijos && expandido && (
         <div className="cc-nodo-hijos">
           {nodo.hijos.map((hijo) => (
@@ -342,8 +452,6 @@ function NodoArbol({
               seleccionada={seleccionada}
               onSeleccionar={onSeleccionar}
               onCrearHijo={onCrearHijo}
-              modoCrear={modoCrear}
-              formCrear={formCrear}
             />
           ))}
         </div>

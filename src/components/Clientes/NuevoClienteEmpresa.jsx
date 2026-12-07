@@ -47,7 +47,8 @@ function NuevoClienteEmpresa() {
   } = useCliente({
     clienteEditando,
     open: true,
-    onSuccess: (msg) => navigate("/clientes", { state: { mensajeExito: msg } }),
+    onSuccess: (_clienteGuardado, msg) =>
+      navigate("/clientes", { state: { mensajeExito: msg } }),
     onClose: () => navigate(-1),
   });
 

@@ -304,6 +304,8 @@ export function useBarcodeScanner(onScan) {
 
   useEffect(() => {
     const handleKeyDown = (e) => {
+      // e.key puede ser undefined en algunos eventos (autocompletar, IME…).
+      if (!e.key) return;
       if (e.key === "Enter" && bufferRef.current.length > 3) {
         onScan(bufferRef.current);
         bufferRef.current = "";

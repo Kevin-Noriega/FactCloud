@@ -33,10 +33,16 @@ const PASO_A_ETAPA = {
   SIN_RESOLUCION: 4,
   RESOLUCION_VENCIDA: 4,
   PENDIENTE_FACTUS: 4,
+  PENDIENTE_ASOCIACION: 5,
   HABILITADO: 6,
 };
 
-export function useHabilitacion() {
+export function useHabilitacion(tipo = "FEV") {
+  // ── Tipo de documento (FEV = factura 21, DSE = doc. soporte 24) ─────────
+  const esDSE = tipo === "DSE";
+  const tipoDocumento = esDSE ? "24" : "21";
+  const tipoQuery = esDSE ? "?tipo=dse" : "";
+
   // ── Estado del wizard ───────────────────────────────────────────────────
   const [etapaActual, setEtapaActual] = useState(1);
   const [tieneNegocio, setTieneNegocio] = useState(false);
@@ -133,7 +139,9 @@ export function useHabilitacion() {
   const cargarEstado = useCallback(async () => {
     try {
       // 1. Estado global del wizard (para el stepper)
-      const { data: estado } = await axiosClient.get("/Habilitacion/estado");
+      const { data: estado } = await axiosClient.get(
+        "/Habilitacion/estado" + tipoQuery,
+      );
 
       if (!estado.tieneNegocio) {
         setTieneNegocio(false);
@@ -176,6 +184,8 @@ export function useHabilitacion() {
             representanteNumeroId: perfil.representanteNumeroId || "",
             ciudadExpedicion: perfil.ciudadExpedicion || "",
             ciudadResidencia: perfil.ciudadResidencia || "",
+            representanteCargo: perfil.representanteCargo || "",
+            representanteCorreo: perfil.representanteCorreo || "",
           },
         }));
       } catch {
@@ -183,7 +193,7 @@ export function useHabilitacion() {
       }
 
       // 3. Si ya tenemos resolución, precargar datos del rango para Step 6
-      if (estado.tieneResolucion && estado.habitadoEnFactus) {
+      if (estado.tieneResolucion && estado.rangoCreadoEnFactus) {
         cargarRangoActual(false);
       }
     } catch (e) {
@@ -204,21 +214,29 @@ export function useHabilitacion() {
   }, [cargarEstado]);
 
   // ── Consulta de rango activo (Step 5 & 6) ───────────────────────────
+  // cargarRangoActual devuelve el estado resultante para que guardarEtapa5
+  // no lea estadoConsulta stale (evitar race condition con useState asíncrono).
   const cargarRangoActual = useCallback(
     async (actualizarEstadoConsulta = true) => {
       if (actualizarEstadoConsulta) setEstadoConsulta("loading");
       setCargandoRango(true);
 
       try {
-        const { data } = await axiosClient.get("/Habilitacion/rango-actual");
+        const { data } = await axiosClient.get(
+          "/Habilitacion/rango-actual" + tipoQuery,
+        );
 
+        // `asociado` = confirmación REAL contra Factus (o simulada en sandbox).
+        // No basta con que exista el prefijo local del paso 4.
         if (actualizarEstadoConsulta) {
-          if (data.prefijo) {
+          if (data.asociado) {
             setEstadoConsulta("success");
             setPrefijosResult([
               {
                 prefijo: data.prefijo,
-                resolucion: data.rangoDesde + " - " + data.rangoHasta,
+                resolucion:
+                  data.numeroAutorizacion ||
+                  `${data.rangoDesde} - ${data.rangoHasta}`,
                 estado: data.estado,
               },
             ]);
@@ -227,20 +245,28 @@ export function useHabilitacion() {
           }
         }
 
-        // Preparar datos para Step 6
-        setNumeraciones([
-          {
-            tipoNumeracion: "Factura electrónica de venta",
-            prefijo: data.prefijo || "—",
-            numeracionDian: data.factusRangoId?.toString() || "—",
-            fechaResolucion: "—",
-            rangoNumeracion: `${data.rangoDesde} - ${data.rangoHasta}`,
-            proximoNumero:
-              data.currentFactus?.toString() ||
-              data.rangoDesde?.toString() ||
-              "—",
-          },
-        ]);
+        // Preparar datos para Step 6 (tabla de numeraciones sincronizadas)
+        setNumeraciones(
+          data.asociado
+            ? [
+                {
+                  tipoNumeracion:
+                    data.tipoNumeracion || "Factura electrónica de venta",
+                  prefijo: data.prefijo || "—",
+                  numeracionDian:
+                    data.numeroAutorizacion ||
+                    data.factusRangoId?.toString() ||
+                    "—",
+                  fechaResolucion: data.fechaInicio || "—",
+                  rangoNumeracion: `${data.rangoDesde} - ${data.rangoHasta}`,
+                  proximoNumero:
+                    data.currentFactus?.toString() ||
+                    data.rangoDesde?.toString() ||
+                    "—",
+                },
+              ]
+            : [],
+        );
 
         const ahora = new Date();
         setUltimaActualizacion(
@@ -252,9 +278,11 @@ export function useHabilitacion() {
             minute: "2-digit",
           }),
         );
+        return actualizarEstadoConsulta ? (data.asociado ? "success" : "sin_prefijos") : "ok";
       } catch (e) {
         if (actualizarEstadoConsulta) setEstadoConsulta("error");
         console.error("Error consultando rango actual:", e.response?.data || e);
+        return "error";
       } finally {
         setCargandoRango(false);
       }
@@ -291,6 +319,8 @@ export function useHabilitacion() {
       representanteNumeroId: p.representanteNumeroId,
       ciudadExpedicion: p.ciudadExpedicion,
       ciudadResidencia: p.ciudadResidencia,
+      representanteCargo: p.representanteCargo,
+      representanteCorreo: p.representanteCorreo,
       correoAcceso: p.correoAcceso,
     });
     setTieneNegocio(true);
@@ -344,6 +374,7 @@ export function useHabilitacion() {
     await axiosClient.post("/Habilitacion/test-set", {
       testSetId: form.setPruebas.testSetId,
       resolucionPrueba: form.setPruebas.resolucionPrueba,
+      tipoDocumento, // set de pruebas POR tipo (FEV 21 / DSE 24)
     });
   };
 
@@ -368,6 +399,7 @@ export function useHabilitacion() {
       await axiosClient.post("/Habilitacion/test-set", {
         testSetId: form.setPruebas.testSetId,
         resolucionPrueba: form.setPruebas.resolucionPrueba,
+        tipoDocumento, // set de pruebas POR tipo (FEV 21 / DSE 24)
       });
       setExito("Set de pruebas guardado correctamente.");
     } catch (e) {
@@ -409,6 +441,7 @@ export function useHabilitacion() {
       fechaFin: n.fechaFin,
       claveTecnica: n.claveTecnica || "",
       tipoAmbiente: n.tipoAmbiente || "1",
+      tipoDocumento, // "21" = FEV, "24" = DSE
     });
 
     // 4b: Registrar el rango en Factus automáticamente
@@ -423,12 +456,18 @@ export function useHabilitacion() {
    * No guarda nada; consulta el estado en Factus y muestra la info.
    */
   const guardarEtapa5 = async () => {
-    // Solo consultamos; si ya tenemos datos es suficiente para avanzar
-    await cargarRangoActual(true);
-
-    if (estadoConsulta === "error") {
+    // Usar el valor retornado directamente para evitar leer estadoConsulta stale
+    const resultado = await cargarRangoActual(true);
+    if (resultado === "error") {
       throw new Error(
         "No se pudo verificar el estado del rango. Intenta de nuevo.",
+      );
+    }
+    // Solo se avanza si Factus confirma los prefijos asociados.
+    if (resultado === "sin_prefijos") {
+      throw new Error(
+        "Aún no tienes los prefijos asociados en la DIAN. Asócialos y vuelve a " +
+          "consultar antes de continuar.",
       );
     }
   };
@@ -439,7 +478,7 @@ export function useHabilitacion() {
    * porque el backend verifica todo internamente.
    */
   const guardarEtapa6 = async () => {
-    await axiosClient.post("/Habilitacion/finalizar");
+    await axiosClient.post("/Habilitacion/finalizar" + tipoQuery);
   };
 
   // ── Acción principal "Guardar y continuar" ───────────────────────────

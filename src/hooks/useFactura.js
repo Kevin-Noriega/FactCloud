@@ -12,6 +12,7 @@ const toArray = (res) => {
   if (Array.isArray(res?.value)) return res.value; // { value: [] } (OData)
   return [];
 };
+// Debe reflejar el enum EstadoFactura del backend (mismos valores int).
 const ESTADO_FACTURA = {
   Emitida:   0,
   Enviada:   1,
@@ -22,6 +23,11 @@ const ESTADO_FACTURA = {
   Vencida:   6,
   Pendiente: 7,
   Cancelada: 8,
+  Enviando:  9,
+  Validando: 10,
+  Rechazada: 11,
+  ConErrores: 12,
+  Aceptada:  13,
 };
 
 export const useFactura = () => {
@@ -57,6 +63,7 @@ export const useFactura = () => {
   });
   const [retelCA, setRetelCA] = useState({ tipo: "", valor: 0 });
   const [codigoBarras, setCodigoBarras] = useState("");
+  const [enviando, setEnviando] = useState(false); // evita doble emisión
   const barcodeInputRef = useRef(null);
 
   const [factura, setFactura] = useState({
@@ -303,6 +310,9 @@ export const useFactura = () => {
   const handleSubmit = async (e, estadoOverride = "Pendiente") => {
     if (e) e.preventDefault();
 
+    // Guard de doble envío: si ya hay una emisión en curso, ignorar.
+    if (enviando) return;
+
     if (!usuarioGuardado?.id) {
       alert("Usuario no autenticado.");
       return;
@@ -393,6 +403,7 @@ export const useFactura = () => {
         };
       }),
     };
+    setEnviando(true);
     try {
       const { data: nuevaFactura } = await axiosClient.post(
         "/Facturas",
@@ -404,9 +415,13 @@ export const useFactura = () => {
           await axiosClient.post(`/Facturas/${nuevaFactura.id}/enviar-dian`);
           alert("✅ Factura creada y validada por la DIAN");
         } catch (err) {
+          // La factura quedó creada pero el envío a la DIAN falló. El backend
+          // la deja en estado Rechazada/ConErrores y es reintentable desde el
+          // detalle de la factura. No se navega para no ocultar el problema.
           alert(
-            `⚠️ Factura guardada (ID: ${nuevaFactura.id}) pero no enviada a la DIAN.\n` +
-              (err.response?.data?.mensaje || err.message),
+            `⚠️ Factura guardada (ID: ${nuevaFactura.id}) pero NO enviada a la DIAN.\n` +
+              (err.response?.data?.mensaje || err.message) +
+              `\nPodrás reintentar el envío desde el detalle de la factura.`,
           );
         }
       } else {
@@ -415,10 +430,15 @@ export const useFactura = () => {
 
       navigate("/ventas");
     } catch (error) {
+      // Errores del backend: incluyen el gate de habilitación (403) y las
+      // validaciones fiscales. Mostrar el mensaje/código que envía el servidor.
+      const data = error.response?.data;
       alert(
         "Error al crear factura: " +
-          (error.response?.data?.message || error.message),
+          (data?.mensaje || data?.message || error.message),
       );
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -466,6 +486,7 @@ export const useFactura = () => {
     totalFormasPago,
     retelCA,
     setRetelCA,
+    enviando,
     totales: totalesMemo,
     agregarFormaPago,
     actualizarFormaPago,

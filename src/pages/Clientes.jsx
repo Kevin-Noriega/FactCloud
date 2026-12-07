@@ -1,16 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { API_URL } from "../api/config";
 import { obtenerSiglas } from "../utils/Helpers";
 import ModalCliente from "../components/modals/ModalCrearCliente";
 import { People } from "react-bootstrap-icons";
 import { toArray } from "../utils/Helpers";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import "../styles/sharedPage.css";
 import axiosClient from "../api/axiosClient";
 
 function Clientes() {
   const [clientes, setClientes] = useState([]);
   const navigate = useNavigate();
+  const location = useLocation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
@@ -60,6 +63,18 @@ function Clientes() {
   useEffect(() => {
     fetchClientes();
   }, []);
+
+  useEffect(() => {
+    const mensaje = location.state?.mensajeExito;
+    if (!mensaje) return;
+
+    setMensajeExito(mensaje);
+    toast.success(mensaje);
+    const timer = setTimeout(() => setMensajeExito(""), 3000);
+    navigate(location.pathname, { replace: true, state: null });
+
+    return () => clearTimeout(timer);
+  }, [location.pathname, location.state, navigate]);
 
   const abrirModalNuevo = () => {
     setClienteEditando(null);
@@ -118,6 +133,8 @@ function Clientes() {
 
   return (
     <div className="container-fluid px-4">
+      <ToastContainer position="top-right" autoClose={3000} />
+
       <div className="header-card mb-3 px-4">
         <div className="header-content d-flex justify-content-between align-items-center">
           <h2 className="header-title">Gestión de Clientes</h2>

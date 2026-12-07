@@ -38,6 +38,8 @@ export const INITIAL_FORM = {
     representanteNumeroId: "",
     ciudadExpedicion: "",
     ciudadResidencia: "",
+    representanteCargo: "",
+    representanteCorreo: "",
   },
   certificado: {
     usarCertificadoSiigo: true,

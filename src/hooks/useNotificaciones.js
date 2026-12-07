@@ -1,77 +1,55 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { API_URL } from "../api/config";
+import axiosClient from "../api/axiosClient";
 import { useSignalR } from "../contexts/SignalRContext";
-
-const getAuthHeaders = () => {
-  const token = localStorage.getItem("token");
-  return {
-    "Content-Type": "application/json",
-    ...(token && { Authorization: `Bearer ${token}` }),
-  };
-};
+import { useAuth } from "./useAuth";
 
 // Obtener todas las notificaciones (con SignalR)
 export const useNotificaciones = () => {
   const { isConnected } = useSignalR();
+  const { usuario, loading, isAuthenticated } = useAuth();
 
   return useQuery({
     queryKey: ["notificaciones"],
     queryFn: async () => {
-      const response = await fetch(`${API_URL}/notificaciones`, {
-        headers: getAuthHeaders(),
-      });
-      if (!response.ok) {
-        throw new Error("Error al cargar notificaciones");
-      }
-      return response.json();
+      const { data } = await axiosClient.get("/notificaciones");
+      return data;
     },
-    // Solo hacer polling si SignalR no está conectado
     refetchInterval: isConnected ? false : 30000,
-    enabled: true,
+    enabled: !loading && !!usuario && isAuthenticated,
+    retry: false,
   });
 };
 
 // Obtener cantidad de notificaciones no leídas
 export const useNotificacionesNoLeidas = () => {
   const { isConnected } = useSignalR();
+  const { usuario, loading, isAuthenticated } = useAuth();
 
   return useQuery({
     queryKey: ["notificaciones-no-leidas"],
     queryFn: async () => {
-      const response = await fetch(`${API_URL}/notificaciones/NoLeidas`, {
-        headers: getAuthHeaders(),
-      });
-      if (!response.ok) {
-        throw new Error("Error al cargar notificaciones no leídas");
-      }
-      return response.json();
+      const { data } = await axiosClient.get("/notificaciones/NoLeidas");
+      return data;
     },
-    // Solo hacer polling si SignalR no está conectado
     refetchInterval: isConnected ? false : 15000,
-    enabled: true,
+    enabled: !loading && !!usuario && isAuthenticated,
+    retry: false,
   });
 };
 
-// Resto de hooks (marcar leída, eliminar, etc.) igual que antes...
 export const useMarcarComoLeida = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (notificacionId) => {
-      const response = await fetch(
-        `${API_URL}/notificaciones/${notificacionId}/Leer`,
-        {
-          method: "PUT",
-          headers: getAuthHeaders(),
-        }
+      const { data } = await axiosClient.put(
+        `/notificaciones/${notificacionId}/Leer`,
       );
-      if (!response.ok) {
-        throw new Error("Error al marcar como leída");
-      }
+      return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["notificaciones"]);
-      queryClient.invalidateQueries(["notificaciones-no-leidas"]);
+      queryClient.invalidateQueries({ queryKey: ["notificaciones"] });
+      queryClient.invalidateQueries({ queryKey: ["notificaciones-no-leidas"] });
     },
   });
 };
@@ -81,17 +59,12 @@ export const useMarcarTodasLeidas = () => {
 
   return useMutation({
     mutationFn: async () => {
-      const response = await fetch(`${API_URL}/notificaciones/LeerTodas`, {
-        method: "PUT",
-        headers: getAuthHeaders(),
-      });
-      if (!response.ok) {
-        throw new Error("Error al marcar todas como leídas");
-      }
+      const { data } = await axiosClient.put("/notificaciones/LeerTodas");
+      return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["notificaciones"]);
-      queryClient.invalidateQueries(["notificaciones-no-leidas"]);
+      queryClient.invalidateQueries({ queryKey: ["notificaciones"] });
+      queryClient.invalidateQueries({ queryKey: ["notificaciones-no-leidas"] });
     },
   });
 };
@@ -101,20 +74,14 @@ export const useEliminarNotificacion = () => {
 
   return useMutation({
     mutationFn: async (notificacionId) => {
-      const response = await fetch(
-        `${API_URL}/notificaciones/${notificacionId}`,
-        {
-          method: "DELETE",
-          headers: getAuthHeaders(),
-        }
+      const { data } = await axiosClient.delete(
+        `/notificaciones/${notificacionId}`,
       );
-      if (!response.ok) {
-        throw new Error("Error al eliminar notificación");
-      }
+      return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["notificaciones"]);
-      queryClient.invalidateQueries(["notificaciones-no-leidas"]);
+      queryClient.invalidateQueries({ queryKey: ["notificaciones"] });
+      queryClient.invalidateQueries({ queryKey: ["notificaciones-no-leidas"] });
     },
   });
 };

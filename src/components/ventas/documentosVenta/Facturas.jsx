@@ -209,7 +209,6 @@ function Facturas() {
         axiosClient.get("/Productos"),
       ]);
 
-
       setFacturas(toArray(facturasRes));
       setClientes(toArray(clientesRes));
       setProductos(toArray(productosRes));
@@ -530,9 +529,13 @@ function Facturas() {
                           <button
                             type="button"
                             className="link-button factura-link"
-                            onClick={() => window.open(`/facturas/${fact.id}`, '_blank')}
+                            onClick={() =>
+                              window.open(`/facturas/${fact.id}`, "_blank")
+                            }
                           >
-                            {(fact.prefijo && fact.numeroFactura) ? `${fact.prefijo}${fact.numeroFactura}` : (fact.numeroFactura || `FV-${fact.id}`)}
+                            {fact.prefijo && fact.numeroFactura
+                              ? `${fact.prefijo}${fact.numeroFactura}`
+                              : fact.numeroFactura || `FV-${fact.id}`}
                           </button>
                           <div className="text-muted small">
                             Factura de venta
@@ -572,10 +575,24 @@ function Facturas() {
                         </td>
 
                         <td>
-                          {(fact.cufe || fact.numeroAutorizacion) ? (
-                            <span className="estado-dian aprobado">Aprobada</span>
+                          {fact.cufe || fact.numeroAutorizacion ? (
+                            <span className="estado-dian aprobado">
+                              Aprobada
+                            </span>
                           ) : (
-                            <span className="estado-dian pendiente" style={{ color: '#d97706', backgroundColor: '#fef3c7', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: '500' }}>Pendiente</span>
+                            <span
+                              className="estado-dian pendiente"
+                              style={{
+                                color: "#d97706",
+                                backgroundColor: "#fef3c7",
+                                padding: "4px 8px",
+                                borderRadius: "4px",
+                                fontSize: "0.8rem",
+                                fontWeight: "500",
+                              }}
+                            >
+                              Pendiente
+                            </span>
                           )}
                         </td>
 
@@ -588,7 +605,9 @@ function Facturas() {
                         <td>
                           <button
                             className="btn btn-ver-documento"
-                            onClick={() => window.open(`/facturas/${fact.id}`, '_blank')}
+                            onClick={() =>
+                              navigate(`/facturas/${fact.id}`)
+                            }
                           >
                             Ver documento
                           </button>

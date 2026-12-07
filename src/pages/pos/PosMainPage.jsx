@@ -7,6 +7,7 @@ import {
 } from "../../components/pos/products/ProductGrid";
 import { CartSidebar } from "../../components/pos/cart/CartSidebar";
 import { ChargeModal } from "../../components/pos/modals/ChargeModal";
+import { ClientModal } from "../../components/pos/modals/ClientModal";
 import { usePos } from "../../contexts/pos/PosContext";
 import {
   usePosProducts,
@@ -46,49 +47,43 @@ export default function PosMainPage() {
     <div
       style={{
         display: "flex",
-        flexDirection: "column",
         height: "100%",
         overflow: "hidden",
         background: "#fff",
       }}
     >
-      {/* Pre-account tabs */}
-      <PreAccountTabs />
-
-      {/* Main area */}
+      {/* Columna izquierda: barra de pre-cuenta + productos.
+          La barra Pre-cuenta solo cubre esta columna (como en Siigo);
+          el panel derecho arranca desde arriba, alineado con ella. */}
       <div
         style={{
-          display: "flex",
           flex: 1,
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
           overflow: "hidden",
+          background: "#fff",
         }}
       >
-        {/* Products panel */}
-        <div
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            overflow: "hidden",
-            background: "#fff",
-          }}
-        >
-          {/* Search */}
-          <ProductSearchBar />
+        {/* Pre-account tabs */}
+        <PreAccountTabs />
 
-          {/* Category filter (con flechas de desplazamiento) */}
-          <ProductCategoryBar categories={categories ?? []} />
+        {/* Search */}
+        <ProductSearchBar />
 
-          {/* Product grid */}
-          <ProductGrid categories={categories ?? []} />
-        </div>
+        {/* Category filter (con flechas de desplazamiento) */}
+        <ProductCategoryBar categories={categories ?? []} />
 
-        {/* Cart sidebar */}
-        <CartSidebar />
+        {/* Product grid */}
+        <ProductGrid categories={categories ?? []} />
       </div>
 
-      {/* Charge modal */}
+      {/* Panel derecho: comprobante, cliente y carrito (altura completa) */}
+      <CartSidebar />
+
+      {/* Modales */}
       <ChargeModal />
+      <ClientModal />
     </div>
   );
 }

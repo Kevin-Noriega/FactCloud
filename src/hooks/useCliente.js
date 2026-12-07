@@ -129,7 +129,7 @@ export const useCliente = ({ clienteEditando, open, onSuccess, onClose }) => {
 
   // ── Submit ─────────────────────────────────────────────────────
   const handleSubmit = async (extraData = {}) => {
-    // ... setGuardando(true)
+    setGuardando(true);
 
     const payload = {
       tipoPersona: cliente.tipoPersona || "Natural",

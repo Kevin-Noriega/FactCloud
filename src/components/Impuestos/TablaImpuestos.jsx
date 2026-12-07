@@ -88,9 +88,9 @@ export default function TablaImpuestos() {
 
                 {/* Ventas */}
                 <td className="imp-td-cuenta">
-                  {imp.cuentaDebitoVentas ? (
+                  {(imp.cuentaDebitoVentas || imp.cuentaCreditoVentas) ? (
                     <span className="imp-cuenta-tag">
-                      {imp.cuentaDebitoVentas.codigoNombre}
+                      {(imp.cuentaDebitoVentas || imp.cuentaCreditoVentas).codigoNombre}
                     </span>
                   ) : (
                     <span className="imp-cuenta-vacia">—</span>
@@ -99,9 +99,9 @@ export default function TablaImpuestos() {
 
                 {/* Compras */}
                 <td className="imp-td-cuenta">
-                  {imp.cuentaCreditoCompras ? (
+                  {(imp.cuentaCreditoCompras || imp.cuentaDebitoCompras) ? (
                     <span className="imp-cuenta-tag">
-                      {imp.cuentaCreditoCompras.codigoNombre}
+                      {(imp.cuentaCreditoCompras || imp.cuentaDebitoCompras).codigoNombre}
                     </span>
                   ) : (
                     <span className="imp-cuenta-vacia">—</span>

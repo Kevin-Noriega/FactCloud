@@ -12,56 +12,143 @@ import {
   Tag,
 } from "lucide-react";
 import { usePos } from "../../../contexts/pos/PosContext";
-import { useCurrency } from "../../../hooks/pos/usePosHooks";
+import { useCurrency, useClientSearch } from "../../../hooks/pos/usePosHooks";
 
-// ─── Client selector ──────────────────────────────────────────────────────────
+// ─── Client selector (typeahead sobre los clientes del usuario) ────────────────
 
 function ClientSelector() {
-  const { activeAccount, dispatch } = usePos();
-  const [isSearching, setIsSearching] = useState(false);
+  const { state, activeAccount, dispatch } = usePos();
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const { data: resultados = [], isFetching } = useClientSearch(query);
+
+  const clientName = activeAccount?.clientName || "Consumidor Final";
+  const tieneClienteReal = Boolean(state.activeClient?.id);
+
+  const seleccionar = (c) => {
+    dispatch({ type: "SET_CLIENT", payload: c });
+    setQuery("");
+    setOpen(false);
+  };
+
+  const limpiar = () => {
+    dispatch({ type: "SET_CLIENT", payload: { name: "Consumidor Final" } });
+    setQuery("");
+  };
+
+  const mostrarLista = open && query.trim().length >= 2;
 
   return (
-    <div
-      style={{
-        borderBottom: "1px solid #f0f0f0",
-        padding: "10px 14px",
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-      }}
-    >
-      <Search size={14} color="#999" />
-      <input
-        placeholder={activeAccount.clientName || "Consumidor Final"}
+    <div style={{ position: "relative", borderBottom: "1px solid #f0f0f0" }}>
+      <div
         style={{
-          flex: 1,
-          border: "none",
-          outline: "none",
-          fontSize: 13,
-          color: "#333",
-          background: "none",
-        }}
-        onFocus={() => setIsSearching(true)}
-        onBlur={() => setTimeout(() => setIsSearching(false), 200)}
-      />
-      <button
-        onClick={() => dispatch({ type: "TOGGLE_NEW_CLIENT_MODAL" })}
-        style={{
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          color: "#1565C0",
-          padding: 2,
+          padding: "10px 14px",
           display: "flex",
           alignItems: "center",
+          gap: 8,
         }}
-        title="Crear cliente"
       >
-        <UserPlus size={16} />
-      </button>
+        <Search size={14} color="#999" />
+        <input
+          value={query}
+          placeholder={clientName}
+          style={{
+            flex: 1,
+            border: "none",
+            outline: "none",
+            fontSize: 13,
+            color: "#333",
+            background: "none",
+          }}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onBlur={() => setTimeout(() => setOpen(false), 200)}
+        />
+        {tieneClienteReal && (
+          <button
+            onClick={limpiar}
+            title="Quitar cliente"
+            style={iconBtnStyle}
+          >
+            <X size={15} />
+          </button>
+        )}
+        <button
+          onClick={() => dispatch({ type: "TOGGLE_NEW_CLIENT_MODAL" })}
+          style={iconBtnStyle}
+          title="Crear cliente"
+        >
+          <UserPlus size={16} />
+        </button>
+      </div>
+
+      {mostrarLista && (
+        <div style={dropdownStyle}>
+          {isFetching && <div style={dropdownMsgStyle}>Buscando…</div>}
+          {!isFetching && resultados.length === 0 && (
+            <div style={dropdownMsgStyle}>Sin resultados</div>
+          )}
+          {resultados.map((c) => (
+            <div
+              key={c.id}
+              onMouseDown={() => seleccionar(c)}
+              style={dropdownItemStyle}
+            >
+              <span style={{ fontSize: 13, color: "#222", fontWeight: 500 }}>
+                {c.name}
+              </span>
+              <span style={{ fontSize: 11, color: "#888" }}>
+                {c.identificationType} {c.identification}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
+
+const iconBtnStyle = {
+  background: "none",
+  border: "none",
+  cursor: "pointer",
+  color: "#1565C0",
+  padding: 2,
+  display: "flex",
+  alignItems: "center",
+};
+
+const dropdownStyle = {
+  position: "absolute",
+  top: "100%",
+  left: 0,
+  right: 0,
+  background: "#fff",
+  border: "1px solid #e5e7eb",
+  borderTop: "none",
+  boxShadow: "0 8px 20px rgba(0,0,0,0.12)",
+  zIndex: 50,
+  maxHeight: 260,
+  overflowY: "auto",
+};
+
+const dropdownItemStyle = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+  padding: "8px 14px",
+  cursor: "pointer",
+  borderBottom: "1px solid #f4f4f4",
+};
+
+const dropdownMsgStyle = {
+  padding: "10px 14px",
+  fontSize: 12,
+  color: "#999",
+};
 
 // ─── Cart item row ────────────────────────────────────────────────────────────
 
@@ -453,8 +540,7 @@ function DocumentTypeSelector() {
 
   const options = [
     { value: "FACTURA_ELECTRONICA", label: "Factura electrónica de venta" },
-    { value: "DOCUMENTO_SOPORTE", label: "Documento soporte" },
-    { value: "TIQUETE_POS", label: "Tiquete POS" },
+    { value: "DOCUMENTO_INGRESO", label: "Documento de ingreso" },
   ];
 
   return (
@@ -573,7 +659,7 @@ export function CartSidebar() {
   return (
     <aside
       style={{
-        width: 300,
+        width: 360,
         flexShrink: 0,
         background: "#fff",
         borderLeft: "1px solid #e8f0fe",

@@ -284,6 +284,7 @@ export default function NuevaFactura() {
     calcularLinea,
     totales,
     handleSubmit,
+    enviando,
     navigate,
   } = useFactura();
 
@@ -311,34 +312,28 @@ export default function NuevaFactura() {
     setMostrarModalProducto(true);
   };
 
+  // Gate de habilitación (primera línea de defensa en UI; el backend valida
+  // de nuevo y es la fuente de verdad). El DTO expone `habilitacionCompleta`.
+  const [gateInfo, setGateInfo] = useState(null);
   useEffect(() => {
+    let vivo = true;
     axiosClient
       .get("/Habilitacion/estado")
-      .then((res) => setHabilitado(res.data.habilitado ?? false))
-      .catch(() => setHabilitado(false));
+      .then((res) => {
+        if (!vivo) return;
+        const d = res.data ?? {};
+        setHabilitado(!!d.habilitacionCompleta && !!d.resolucionVigente);
+        setGateInfo(d);
+      })
+      .catch(() => {
+        if (!vivo) return;
+        setHabilitado(false);
+        setGateInfo(null);
+      });
+    return () => {
+      vivo = false;
+    };
   }, []);
-
-  if (habilitado === null)
-    return <div className="p-4">Verificando habilitación...</div>;
-
-  // Bloqueado: no está habilitado
-  if (!habilitado)
-    return (
-      <div className="p-4 text-center">
-        <div className="alert alert-warning">
-          <strong>⚠️ No puedes emitir facturas aún.</strong>
-          <p className="mb-2">
-            Debes completar el proceso de habilitación ante la DIAN primero.
-          </p>
-          <button
-            className="btn btn-primary"
-            onClick={() => navigate("/habilitacion-dian/factura-electronica")}
-          >
-            Ir a habilitación
-          </button>
-        </div>
-      </div>
-    );
 
   const pagoCoincide = Math.abs(totalFormasPago - totales.totalFactura) <= 0.01;
   const fmt = (n) =>
@@ -354,7 +349,6 @@ export default function NuevaFactura() {
     label: "Crear nuevo producto",
     __isCrear: true,
   };
-
   const opcionesClientes = useMemo(
     () => [
       ...clientes.map((c) => ({
@@ -380,6 +374,31 @@ export default function NuevaFactura() {
     })),
     CREAR_PRODUCTO_OPT,
   ];
+
+  // ── Gate de habilitación: bloquear la UI si la empresa no está habilitada ──
+  if (habilitado === null)
+    return <div className="p-4">Verificando habilitación…</div>;
+
+  if (!habilitado)
+    return (
+      <div className="p-4 text-center">
+        <div className="alert alert-warning">
+          <strong>⚠️ No puedes emitir facturas aún.</strong>
+          <p className="mb-2">
+            {gateInfo?.pasoActual === "RESOLUCION_VENCIDA"
+              ? "Tu resolución DIAN está vencida. Solicita una nueva a la DIAN."
+              : "Debes completar el proceso de habilitación ante la DIAN primero."}
+          </p>
+          <button
+            className="btn btn-primary"
+            onClick={() => navigate("/habilitacion-dian/factura-electronica")}
+          >
+            Ir a habilitación
+          </button>
+        </div>
+      </div>
+    );
+
   return (
     <div className="page-crear">
       <div className="page-crear-header">
@@ -1133,13 +1152,18 @@ export default function NuevaFactura() {
                   type="button"
                   className="doc-btn-borrador"
                   onClick={() => handleSubmit(null, "Borrador")}
+                  disabled={enviando}
                 >
-                  Guardar
+                  {enviando ? "Guardando…" : "Guardar"}
                 </button>
 
                 {/* Guarda y marca lista para enviar */}
-                <button type="submit" className="doc-btn-guardar-enviar">
-                  Guardar y enviar
+                <button
+                  type="submit"
+                  className="doc-btn-guardar-enviar"
+                  disabled={enviando}
+                >
+                  {enviando ? "Enviando…" : "Guardar y enviar"}
                 </button>
               </div>
             </div>

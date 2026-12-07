@@ -24,7 +24,7 @@ import AdminConfiguracion from "./pages/admin/AdminConfiguracion";
 import AdminPlanes from "./pages/admin/AdminPlanes";
 import AdminAuditoria from "./pages/admin/AdminAuditoria";
 import AdminSuscripciones from "./pages/admin/AdminSuscripciones";
-
+import FacturaDocumento from "./components/factura/FacturaDocumento";
 import Home from "./pages/Home";
 import Planes from "./pages/PlanesPage";
 import SobreNosotros from "./pages/SobreNosotros";
@@ -157,6 +157,7 @@ function App() {
               />
               <Route path="/ventas" element={<Ventas />} />
               <Route path="/nueva-factura" element={<NuevaFactura />} />
+              <Route path="/facturas/:id" element={<FacturaDocumento />} />
               <Route
                 path="/nuevo-documento-soporte"
                 element={<NuevoDocumentoSoporte />}
@@ -176,10 +177,14 @@ function App() {
                 path="/habilitacion-dian/habilitacionDSE"
                 element={<HabilitacionDSE />}
               />
+              <Route
+                path="/habilitacion-dian/documento-soporte"
+                element={<HabilitacionDSE />}
+              />
               <Route path="/compras-gastos" element={<ComprasGastos />} />
               <Route path="/nomina" element={<NominaElectronica />} />
               <Route path="/facturas" element={<Facturas />} />
-              <Route path="/facturas/:id" element={<FacturaDetalle />} />
+              {/* <Route path="/facturas/:id" element={<FacturaDetalle />} /> */}
               <Route path="/documentoSoporte" element={<DocumentoSoporte />} />
               <Route path="/reportes" element={<ReportsDashboard />} />
               <Route

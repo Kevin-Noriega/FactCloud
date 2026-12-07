@@ -1,7 +1,11 @@
 // steps/Step2CertificadoDigital.jsx
+import TiposDocumentos from "../../../../utils/TiposDocumentos.json";
 import "../Habilitaciones.css";
 
 export default function Step2CertificadoDigital({ form, actualizarCampo }) {
+  const tipoDocLabel =
+    TiposDocumentos.find((t) => t.codigo === form.perfil.representanteTipoId)
+      ?.sigla || form.perfil.representanteTipoId || "";
   const opcion = form.certificado.opcion; // "propio" | "Nubee"
 
   return (
@@ -227,10 +231,10 @@ export default function Step2CertificadoDigital({ form, actualizarCampo }) {
             </p>
 
             <p>
-              <strong>{form.perfil.nombreRepresentante}</strong>, mayor de edad,
+              <strong>{form.perfil.representanteNombre}</strong>, mayor de edad,
               identificado(a) con{" "}
-              <strong>{form.perfil.tipoDocRepresentante}</strong> N°{" "}
-              <strong>{form.perfil.docRepresentante}</strong>, actuando en
+              <strong>{tipoDocLabel}</strong> N°{" "}
+              <strong>{form.perfil.representanteNumeroId}</strong>, actuando en
               calidad de representante legal de{" "}
               <strong>{form.perfil.razonSocial}</strong> (en adelante el
               "Usuario"), por medio de la presente carta que hace parte

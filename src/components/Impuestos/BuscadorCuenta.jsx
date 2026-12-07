@@ -42,9 +42,9 @@ export default function BuscadorCuenta({
         } else {
           // Sin texto → trae las primeras 20 cuentas de movimiento
           const { data } = await axiosClient.get("/cuentascontables", {
-            params: { soloActivas: true, soloMovimiento: true },
+            params: { soloActivas: true, soloMovimiento: true, tamano: 20 },
           });
-          lista = data.slice(0, 20).map((c) => ({
+          lista = (data.items || []).map((c) => ({
             id: c.id,
             codigo: c.codigo,
             nombre: c.nombre,

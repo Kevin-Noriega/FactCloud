@@ -456,6 +456,36 @@ export default function Step1PerfilEmpresa({
                     classNamePrefix="fe-select"
                   />
                 </div>
+                <div className="col-md-6">
+                  <label className="form-label">Cargo *</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={p.representanteCargo || ""}
+                    onChange={(e) =>
+                      actualizarCampo(
+                        "perfil",
+                        "representanteCargo",
+                        e.target.value,
+                      )
+                    }
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Correo electrónico *</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    value={p.representanteCorreo || ""}
+                    onChange={(e) =>
+                      actualizarCampo(
+                        "perfil",
+                        "representanteCorreo",
+                        e.target.value,
+                      )
+                    }
+                  />
+                </div>
               </div>
             </div>
           )}
